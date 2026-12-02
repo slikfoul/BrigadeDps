@@ -32,11 +32,11 @@ public sealed class MeterView : MonoBehaviour
     private Sprite windowFrame;
     private Sprite cardStone, cardLines;
     private NativeCardFrame meterCardFrame, settingsCardFrame;
-    private NativeCardDivider bossDivider;
+    private NativeCardDivider bossDivider, questDivider;
     private readonly BossDisplayLifetime bossLifetime = new();
     private TMP_InputField bossRetentionInput;
     private readonly List<UnityAction<string>> textActions = new();
-    private int dividerAfterRow = -1;
+    private int bossDividerAfterRow = -1, questDividerAfterRow = -1;
     private float nextCardSearch;
     private readonly List<UnityAction> actions = new();
     private readonly List<TableLine> lines = new();
@@ -98,7 +98,7 @@ public sealed class MeterView : MonoBehaviour
 
     public void LateUpdate()
     {
-        PlaceBossDivider();
+        PlaceDividers();
         // Hold Alt if the game has captured the mouse. Settings always release it.
         bool alt = Keyboard.current != null && (Keyboard.current.leftAltKey.isPressed || Keyboard.current.rightAltKey.isPressed);
         bool wantCursor = settingsOpen || dragging || (alt && window != null && window.gameObject.activeSelf);
@@ -120,6 +120,7 @@ public sealed class MeterView : MonoBehaviour
     {
         EndDrag(); EndSettingsDrag(); ReleaseCursor();
         bossDivider?.DestroyArtwork();
+        questDivider?.DestroyArtwork();
         if (root != null) Object.Destroy(root.gameObject);
         if (generatedFrame != null) Object.Destroy(generatedFrame);
         if (generatedFrameTexture != null) Object.Destroy(generatedFrameTexture);
@@ -341,14 +342,19 @@ public sealed class MeterView : MonoBehaviour
     {
         var state = GameBridge.Current;
         used = 0;
-        dividerAfterRow = -1;
+        bossDividerAfterRow = questDividerAfterRow = -1;
+        if (state.Quest != null && GameBridge.Running && !GameBridge.ResultsOpen)
+        {
+            DrawQuest(state.Quest, state.Players);
+            questDividerAfterRow = used;
+        }
         if (cfg.Boss.Value && bossLifetime.Show(Time.unscaledTimeAsDouble, cfg.BossHoldSeconds.Value))
         {
             Section(state.BossActive ? "БОСС · БОЙ" : "БОСС · ИТОГ", Gold);
             double total = state.Players.Sum(p => p.BossDamage);
             foreach (var p in state.Players.OrderByDescending(p => p.BossDamage))
                 AddLine(PlayerName(p), p.BossDps, p.BossDamage, Percent(p.BossDamage, total), PlayerTint(p.Color), -1, true);
-            dividerAfterRow = used;
+            bossDividerAfterRow = used;
         }
         Section("КОМАНДА", Paper);
         if (!GameBridge.IsHost && !GameBridge.Received)
@@ -373,6 +379,41 @@ public sealed class MeterView : MonoBehaviour
         background.color = meterCardFrame != null ? Color.clear : new Color(Ink.r, Ink.g, Ink.b, cfg.Opacity.Value);
     }
 
+    private void DrawQuest(QuestProgress quest, List<PlayerScore> players)
+    {
+        var (title, units) = quest.Kind switch
+        {
+            QuestKind.Collect => ("ГРИБЫ", "СОБРАНО"),
+            QuestKind.PetrifiedEnemies => ("СТАТУИ", "РАЗБИТО"),
+            QuestKind.Push => ("ЯДРА", "ДОСТАВЛЕНО"),
+            QuestKind.Herding => ("ЗВЕРИ МАНЫ", "ЗАГНАНО"),
+            QuestKind.Capture => ("РАЗЛОМ", "СЕКУНДЫ"),
+            QuestKind.Sacrifice => ("ЖЕРТВОПРИНОШЕНИЕ", "УРОН"),
+            QuestKind.Hunt => ("ЗОЛОТОЙ КРАБ", "УРОН"),
+            QuestKind.Clean => ("ДУШЕВНАЯ СЛИЗЬ", "%"),
+            QuestKind.Order => ("ЖАРОВНИ", "ВЕРНО"),
+            _ => throw new ArgumentOutOfRangeException(nameof(quest.Kind))
+        };
+        bool share = quest.Kind == QuestKind.Hunt;
+        bool errors = quest.Kind == QuestKind.Order;
+        Section(title, Gold, "", units, errors ? "ОШИБКИ" : share ? "%" : "");
+        double total = share ? quest.Players.Values.Sum(score => score.Value) : 0;
+
+        foreach (var player in players.OrderByDescending(p => quest.Players.GetValueOrDefault(p.Id).Value))
+        {
+            var score = quest.Players.GetValueOrDefault(player.Id);
+            string value = quest.Kind switch
+            {
+                QuestKind.Clean => Number(score.Value) + "%",
+                QuestKind.Capture or QuestKind.Hunt or QuestKind.Sacrifice => Number(score.Value),
+                _ => score.Value.ToString("0", CultureInfo.InvariantCulture)
+            };
+            string extra = errors ? score.Errors.ToString(CultureInfo.InvariantCulture) :
+                share ? Percent(score.Value, total) : "";
+            Next().Set(PlayerName(player), "", value, extra, PlayerTint(player.Color), null, true, 0);
+        }
+    }
+
     private string PlayerName(PlayerScore player) => string.IsNullOrWhiteSpace(player.Name) ? $"{Tr("Игрок")} {player.Id + 1}" : player.Name;
 
     private void LayoutMeter()
@@ -392,7 +433,7 @@ public sealed class MeterView : MonoBehaviour
         float wantedWidth = Mathf.Max(nameWidth + numbersWidth, noteWidth) + RowInset * 2 + 2 * FramePadding;
         currentWidth = Mathf.Min(Mathf.Max(100, wantedWidth), root.rect.width / scale - 12);
         nameWidth = Mathf.Max(0, currentWidth - 2 * FramePadding - RowInset * 2 - numbersWidth);
-        float contentHeight = used * RowHeight + (dividerAfterRow >= 0 ? NativeCardDivider.Height : 0);
+        float contentHeight = used * RowHeight + DividerSpace(used);
         float maxHeight = Mathf.Max(RowHeight + 2 * FramePadding, Math.Min(root.rect.height - 12 * scale, root.rect.height * cfg.Height.Value) / scale);
         currentHeight = Mathf.Min(contentHeight + 2 * FramePadding, maxHeight);
         window.sizeDelta = new Vector2(currentWidth, currentHeight);
@@ -402,9 +443,9 @@ public sealed class MeterView : MonoBehaviour
         for (int i = 0; i < used; i++) lines[i].Layout(currentWidth - 2 * FramePadding, nameWidth, dpsWidth, damageWidth, shareWidth);
     }
 
-    private void Section(string title, Color color)
+    private void Section(string title, Color color, string dps = "УВС", string damage = "УРОН", string share = "%")
     {
-        var row = Next(); row.Set(Tr(title), Tr("УВС"), Tr("УРОН"), "%", color, null, true, 0);
+        var row = Next(); row.Set(Tr(title), Tr(dps), Tr(damage), Tr(share), color, null, true, 0);
         row.Name.alignment = row.Dps.alignment = row.Damage.alignment = row.Share.alignment = TextAlignmentOptions.Center;
         row.Background.color = new Color(.27f, .30f, .28f, .55f);
     }
@@ -428,8 +469,8 @@ public sealed class MeterView : MonoBehaviour
     {
         if (used == lines.Count) lines.Add(new TableLine(this, body));
         var row = lines[used];
-        float dividerSpace = dividerAfterRow >= 0 && used >= dividerAfterRow ? NativeCardDivider.Height : 0;
-        row.Root.anchoredPosition = new Vector2(0, -RowHeight * used++ - dividerSpace);
+        row.Root.anchoredPosition = new Vector2(0, -RowHeight * used - DividerSpace(used));
+        used++;
         row.Root.gameObject.SetActive(true); return row;
     }
 
@@ -594,6 +635,7 @@ public sealed class MeterView : MonoBehaviour
             meterCardFrame = new NativeCardFrame(window, cardStone, cardLines);
             settingsCardFrame = new NativeCardFrame(settings, cardStone, cardLines);
             bossDivider = new NativeCardDivider(window, cardStone, cardLines);
+            questDivider = new NativeCardDivider(window, cardStone, cardLines);
             window.Find("StoneFrame")?.gameObject.SetActive(false);
             settings.Find("StoneFrame")?.gameObject.SetActive(false);
             background.color = Color.clear;
@@ -602,14 +644,22 @@ public sealed class MeterView : MonoBehaviour
         }
         meterCardFrame.Layout(cfg.Opacity.Value);
         settingsCardFrame.Layout(.96f);
-        PlaceBossDivider();
+        PlaceDividers();
     }
 
-    private void PlaceBossDivider()
+    private float DividerSpace(int row) =>
+        (questDividerAfterRow >= 0 && row >= questDividerAfterRow ? NativeCardDivider.Height : 0) +
+        (bossDividerAfterRow >= 0 && row >= bossDividerAfterRow ? NativeCardDivider.Height : 0);
+
+    private void PlaceDividers()
     {
         if (bossDivider == null) return;
-        bossDivider.Place(window.gameObject.activeSelf && dividerAfterRow >= 0,
-            currentWidth, viewport.rect.height, FramePadding, dividerAfterRow * RowHeight,
+        questDivider.Place(window.gameObject.activeSelf && questDividerAfterRow >= 0,
+            currentWidth, viewport.rect.height, FramePadding, questDividerAfterRow * RowHeight,
+            body.anchoredPosition.y);
+        bossDivider.Place(window.gameObject.activeSelf && bossDividerAfterRow >= 0,
+            currentWidth, viewport.rect.height, FramePadding,
+            bossDividerAfterRow * RowHeight + (questDividerAfterRow >= 0 ? NativeCardDivider.Height : 0),
             body.anchoredPosition.y);
     }
 

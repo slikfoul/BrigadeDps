@@ -94,6 +94,7 @@ internal static class GameBridge
     {
         CaptureGameDamage();
         var result = ledger.Snapshot(lastTime, EntryPoint.Settings.Window.Value);
+        if (Running && !ResultsOpen) result.Quest = QuestBridge.Snapshot();
         gameDamage.Apply(result);
         foreach (var player in result.Players)
         {
@@ -184,6 +185,7 @@ internal static class GameBridge
                 if (p.GameDps.HasValue && (!double.IsFinite(p.GameDps.Value) || p.GameDps.Value < 0)) return;
                 if (p.Spells.Any(s => s.GameDps.HasValue && (!double.IsFinite(s.GameDps.Value) || s.GameDps.Value < 0))) return;
             }
+            if (snapshot.Quest != null && !snapshot.Quest.IsValid()) snapshot.Quest = null;
             Current = snapshot; Received = true;
         }
         catch (Exception ex) { Error("Network snapshot", ex); }
@@ -192,6 +194,7 @@ internal static class GameBridge
     private static void NewRun(RunManager instance)
     {
         run = instance; ended = false; lastTime = 0; lastBossDeath = 0;
+        QuestBridge.Reset();
         ledger.Clear(); observedBosses.Clear(); livingBosses.Clear();
         gameDamage.Clear(); nativeDamageTracker = null;
         nativePlayerStats = Array.Empty<PlayerStats>();
@@ -217,6 +220,7 @@ internal static class GameBridge
         try
         {
             if (run == null || run.Pointer != __instance.Pointer) return;
+            QuestBridge.Reset();
             if (IsHost)
             {
                 lastTime = Clock;
@@ -233,6 +237,7 @@ internal static class GameBridge
     private static void ResultsShown(RunOverviewPanel __instance)
     {
         results = __instance;
+        QuestBridge.Reset();
         try
         {
             if (IsHost && !ended)
@@ -291,26 +296,32 @@ internal static class GameBridge
     {
         try
         {
-            if (!IsHost || !EntryPoint.Settings.Enabled.Value || !float.IsFinite(amount) || amount <= 0 || damageSource == null) return;
-            ulong owner;
-            int spell;
-            var spellDamage = damageSource.TryCast<PlayerSpellDamageInfo>();
-            if (spellDamage != null) { owner = spellDamage.OwnerClientId; spell = (int)spellDamage.Spell; }
-            else
-            {
-                var playerDamage = damageSource.TryCast<PlayerDamageInfo>();
-                var explosion = damageSource.TryCast<PlayerExplosionDamageInfo>();
-                var tornado = damageSource.TryCast<InfusedTornadoDamageInfo>();
-                if (playerDamage != null) { owner = playerDamage.OwnerClientId; spell = MiscSource; }
-                else if (explosion != null) { owner = explosion.OwnerClientId; spell = ExplosionSource; }
-                else if (tornado != null) { owner = tornado.InfusedByPlayerId; spell = TornadoSource; }
-                else return;
-            }
+            if (!IsHost || !EntryPoint.Settings.Enabled.Value || !float.IsFinite(amount) || amount <= 0 ||
+                !TryGetDamageOwner(damageSource, out ulong owner, out int spell)) return;
             bool boss = __instance.IsBoss;
             if (boss) ObserveBoss(__instance);
             ledger.Record(owner, spell, amount, Clock, boss);
+            QuestBridge.RecordSacrificeDamage(__instance, owner, amount);
         }
         catch (Exception ex) { Error("Damage event", ex); }
+    }
+
+    internal static bool TryGetDamageOwner(DamageInfo damageSource, out ulong owner, out int spell)
+    {
+        owner = default;
+        spell = MiscSource;
+        if (damageSource == null) return false;
+        var spellDamage = damageSource.TryCast<PlayerSpellDamageInfo>();
+        if (spellDamage != null) { owner = spellDamage.OwnerClientId; spell = (int)spellDamage.Spell; return true; }
+        var playerDamage = damageSource.TryCast<PlayerDamageInfo>();
+        if (playerDamage != null) { owner = playerDamage.OwnerClientId; return true; }
+        var explosion = damageSource.TryCast<PlayerExplosionDamageInfo>();
+        if (explosion != null) { owner = explosion.OwnerClientId; spell = ExplosionSource; return true; }
+        var tornado = damageSource.TryCast<InfusedTornadoDamageInfo>();
+        if (tornado == null) return false;
+        owner = tornado.InfusedByPlayerId;
+        spell = TornadoSource;
+        return true;
     }
 
     internal static void Error(string operation, Exception ex)

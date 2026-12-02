@@ -91,6 +91,30 @@ public sealed class MeterSnapshot
     public double BossSeconds { get; set; }
     public double? BossEndedAt { get; set; }
     public List<PlayerScore> Players { get; set; } = new();
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public QuestProgress Quest { get; set; }
+}
+
+// Values follow the game's Objective enum, omitting the boss and the unused Nest slot.
+public enum QuestKind { Capture = 0, Sacrifice = 1, Collect = 3, Hunt = 5, PetrifiedEnemies = 6, Clean = 7, Push = 8, Order = 9, Herding = 10 }
+
+public struct QuestPlayerScore
+{
+    public double Value { get; set; }
+    public int Errors { get; set; }
+}
+
+public sealed class QuestProgress
+{
+    public QuestKind Kind { get; set; }
+    public Dictionary<ulong, QuestPlayerScore> Players { get; set; } = new();
+
+    internal static bool Supports(QuestKind kind) => Enum.IsDefined(typeof(QuestKind), kind);
+
+    internal bool IsValid() => Supports(Kind) && Players != null && Players.Count <= 16 &&
+        Players.Values.All(value => double.IsFinite(value.Value) && value.Value >= 0 &&
+            (Kind != QuestKind.Clean || value.Value <= 100) &&
+            value.Errors >= 0 && (Kind == QuestKind.Order || value.Errors == 0));
 }
 
 // Native totals are cumulative for the whole run. They replace display totals,

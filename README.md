@@ -13,7 +13,8 @@ A party damage meter for The Spell Brigade (Unity IL2CPP, BepInEx 6).
 - Russian or English UI based on the game language, using game fonts. Other languages use English UI text.
 - Full spell names, word initials or icons only, configurable in F5 settings.
 - A separate boss section showing damage, DPS and each player's share of party damage to the boss. Damage to other enemies is excluded from this section.
-- Native dark card artwork with subdued ornamental lines and curls. The top mirrors the bottom, without an emblem. A continuous outer frame and background surrounds both sections, with an ornamental divider between boss and party statistics.
+- A live objective section above the damage meter during side objectives. Shows mushrooms picked up, statues broken, spell cores delivered, Mana Beasts herded, seconds closing rifts, damage to enemies inside the sacrifice circle, damage and share against the Golden Crab, each player's contribution to the Soul Sludge objective bar, and correct and incorrect brazier activations. Live objective data requires version 1.1.0 on the host. Soul Sludge contributions follow the completion bar starting with host version 1.1.1.
+- Native dark card artwork with subdued ornamental lines and curls. A continuous outer frame and ornamental dividers surround the visible sections.
 - A compact table that automatically fits the visible text and rows, with small column gaps and centered headings.
 - Move the meter by dragging its top row. Choose horizontal growth (right/left) and vertical growth (down/up) in settings. Moving the meter preserves these directions, and the frame stays within screen bounds.
 - Move the settings window by dragging its title. Window positions persist between launches.
@@ -60,7 +61,7 @@ The **host** needs Brigade DPS to collect statistics. Players who want to see th
 
 ## Installation
 
-Import `slikfoul-BrigadeDps-1.0.2.zip` using **Import local mod** in r2modman, enable BrigadeDps and launch with **Start modded**. BepInExPack IL2CPP 6.0.788 is the required dependency.
+Download the BrigadeDps ZIP attached to the [GitHub release](https://github.com/slikfoul/BrigadeDps/releases/latest). In r2modman, choose **Import local mod**, enable BrigadeDps and launch with **Start modded**. The mod requires BepInExPack IL2CPP 6.0.788.
 
 For manual installation into a profile with BepInExPack IL2CPP, place `BrigadeDps.dll` in `BepInEx/plugins/slikfoul-BrigadeDps/`. Close the game before updating.
 
@@ -78,4 +79,4 @@ Building requires .NET SDK 9 and an installed copy of the game with BepInExPack 
 
 Source code is in `src`, standalone checks in `tests`, and package metadata and the icon in `packaging`. The packaging script creates the r2modman ZIP in `dist`. Game assemblies, extracted artwork and local research files are not included in the repository or package.
 
-Version 1.0.2 builds without warnings and passes 162 standalone checks covering statistics, network data, localization, window positioning, boss-result retention, DPS mode selection and cumulative damage across loops. These checks do not replace in-game UI and multiplayer testing.
+The standalone checks cover statistics, network data, localization, window positioning, boss-result retention, and cumulative damage across loops.

@@ -1,3 +1,9 @@
+# 1.1.1
+- Soul Sludge contributions use the objective bar's completion target.
+
+# 1.1.0
+- Live per-player progress above the damage meter while a side objective is active.
+
 # 1.0.2
 - Boss DPS averages all damage over the full encounter and freezes at defeat, independently of the rolling DPS interval.
 

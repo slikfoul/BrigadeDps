@@ -228,4 +228,24 @@ foreach (float size in new[] { 100f, 900f, 1920 - 12 * scale })
     float p = new WindowAnchorAxis(far, .15f).Resolve(size, 1920, padding);
     Assert(p >= padding - .001 && p + size <= 1920 - padding + .001, "Frame stays on screen at every scale and edge");
 }
-Console.WriteLine($"PASS: {checks} checks (DPS, transport, RU/EN, initials, edge growth, resizing bounds)");
+var questPayload = new MeterSnapshot { Quest = new QuestProgress
+{
+    Kind = QuestKind.Order,
+    Players = new() { [0] = new QuestPlayerScore { Value = 4, Errors = 1 }, [42] = new QuestPlayerScore { Value = 2 } }
+} };
+string questJson = System.Text.Json.JsonSerializer.Serialize(questPayload);
+var questCopy = System.Text.Json.JsonSerializer.Deserialize<MeterSnapshot>(questJson);
+Assert(questCopy.Protocol == 2 && questCopy.Quest.IsValid(), "Quest extension keeps protocol 2 and round-trips");
+Assert(questCopy.Quest.Players[0].Value == 4 && questCopy.Quest.Players[0].Errors == 1 &&
+       questCopy.Quest.Players[42].Value == 2, "Quest amounts and errors remain per player");
+Assert(System.Text.Json.JsonSerializer.Deserialize<MeterSnapshot>("{\"Protocol\":2}").Quest == null,
+    "Old snapshots have no quest section");
+Assert(!System.Text.Json.JsonSerializer.Serialize(new MeterSnapshot()).Contains("\"Quest\""),
+    "Snapshots omit a closed quest");
+Assert(!new QuestProgress { Kind = (QuestKind)2 }.IsValid(), "Boss objective uses the existing boss panel");
+Assert(!new QuestProgress { Kind = QuestKind.Clean, Players = new() { [3] = new QuestPlayerScore { Value = 100.1 } } }.IsValid(),
+    "Clean progress is capped at the size of the whole zone");
+Assert(!new QuestProgress { Kind = QuestKind.Collect, Players = new() { [1] = new QuestPlayerScore { Value = -1 } } }.IsValid(),
+    "Malformed quest counts are rejected");
+
+Console.WriteLine($"PASS: {checks} checks (DPS, transport, quests, RU/EN, initials, edge growth, resizing bounds)");
