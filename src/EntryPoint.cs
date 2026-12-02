@@ -5,7 +5,7 @@ using HarmonyLib;
 
 namespace BrigadeDps;
 
-[BepInPlugin(Id, "Brigade DPS", "1.1.2")]
+[BepInPlugin(Id, "Brigade DPS", "1.1.3")]
 [BepInIncompatibility("girthy_mods.DamageMeter")]
 public sealed class EntryPoint : BasePlugin
 {
@@ -20,7 +20,7 @@ public sealed class EntryPoint : BasePlugin
         new Harmony(Id).PatchAll(typeof(GameBridge));
         new Harmony(Id + ".Quests").PatchAll(typeof(QuestBridge));
         view = AddComponent<MeterView>();
-        Log.LogInfo("Brigade DPS 1.1.2 loaded: F3 meter, F4 spells, F5 settings; live objective contributions and boss statistics, RU/EN.");
+        Log.LogInfo("Brigade DPS 1.1.3 loaded: F3 meter, F4 spells, F5 settings; live objective contributions and boss statistics, RU/EN.");
     }
 }
 
@@ -30,7 +30,7 @@ internal sealed class Options
     internal readonly ConfigEntry<float> Scale, Opacity, X, Y, Height;
     internal readonly ConfigEntry<bool> PlacementStored, AnchorRight, AnchorBottom;
     internal readonly ConfigEntry<float> EdgeMarginX, EdgeMarginY, SettingsX, SettingsY;
-    internal readonly ConfigEntry<int> Window, SpellLimit, BossHoldSeconds;
+    internal readonly ConfigEntry<int> Window, SpellLimit, ResultsHoldSeconds;
     internal readonly ConfigEntry<DpsDisplayMode> DpsMode;
     internal readonly ConfigEntry<string> ToggleKey, DetailKey, SettingsKey;
     internal readonly ConfigFile File;
@@ -42,7 +42,7 @@ internal sealed class Options
         Spells = file.Bind("Display", "Spells", true, "Show damage by spell.");
         Icons = file.Bind("Display", "Icons", true, "Show the game's spell icons.");
         Boss = file.Bind("Display", "Boss", true, "Show the current or last boss encounter.");
-        BossHoldSeconds = file.Bind("Display", "BossHoldSeconds", 10, new ConfigDescription("Real-time seconds to keep defeated boss statistics visible. 0 hides them immediately. Local display preference.", new AcceptableValueRange<int>(0, 3600)));
+        ResultsHoldSeconds = BindResultsHoldSeconds(file);
         Results = file.Bind("Display", "Results", true, "Show only while the run results panel is open.");
         Solo = file.Bind("Display", "Solo", true, "Show during solo runs.");
         Locked = file.Bind("Window", "Locked", false, "Prevent moving the panel.");
@@ -66,6 +66,28 @@ internal sealed class Options
         ToggleKey = file.Bind("Keys", "Meter", "F3", "Unity Input System key name.");
         DetailKey = file.Bind("Keys", "Spells", "F4", "Unity Input System key name.");
         SettingsKey = file.Bind("Keys", "Settings", "F5", "Unity Input System key name.");
+    }
+
+    private static ConfigEntry<int> BindResultsHoldSeconds(ConfigFile file)
+    {
+        bool saveOnSet = file.SaveOnConfigSet;
+        file.SaveOnConfigSet = false;
+        try
+        {
+            // Replace the former default, but carry a customized boss duration into the shared field.
+            var legacy = file.Bind("Display", "BossHoldSeconds", 10);
+            int defaultSeconds = legacy.Value == 10 ? 30 : Math.Clamp(legacy.Value, 0, 3600);
+            var duration = file.Bind("Display", "ResultsHoldSeconds", defaultSeconds, new ConfigDescription(
+                "Real-time seconds to keep boss and objective results visible. 0 hides results immediately.",
+                new AcceptableValueRange<int>(0, 3600)));
+            file.Remove(legacy.Definition);
+            return duration;
+        }
+        finally
+        {
+            file.SaveOnConfigSet = saveOnSet;
+            if (saveOnSet) file.Save();
+        }
     }
 
     internal void SavePlacement(float x, float y, float width, float height, float screenWidth, float screenHeight, float padding)

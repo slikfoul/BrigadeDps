@@ -15,7 +15,7 @@ public static class UiText
         ["Названия заклинаний"] = "Show spell names",
         ["Названия по первым буквам"] = "Abbreviate spell names",
         ["Статистика босса"] = "Boss statistics",
-        ["Итоги босса после смерти (с)"] = "Boss results after defeat (s)",
+        ["Время показа итогов (с)"] = "Keep results visible (s)",
         ["На экране результатов"] = "Show on results screen",
         ["В одиночной игре"] = "Show in single player",
         ["Закрепить окно"] = "Lock position",

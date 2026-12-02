@@ -26,6 +26,8 @@ internal static class GameBridge
     private static double lastTime, lastBossDeath;
     private static bool ended;
     internal static MeterSnapshot Current = new();
+    private static QuestProgress retainedQuest;
+    internal static QuestProgress DisplayQuest => Current.Quest ?? retainedQuest;
     internal static bool Received { get; private set; }
     internal static bool IsHost => NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer;
     internal static bool Running => !ended && run != null && !run.WasCollected && run.IsSpawned && run.runHasStarted;
@@ -67,7 +69,7 @@ internal static class GameBridge
             {
                 lastTime = Clock;
                 ledger.FinishBoss(lastBossDeath);
-                Current = CreateSnapshot();
+                ApplySnapshot(CreateSnapshot());
                 Publish();
             }
             if (!Running) return;
@@ -84,7 +86,7 @@ internal static class GameBridge
                 if (nativeDamageTracker == null || nativeDamageTracker.WasCollected)
                     nativeDamageTracker = Object.FindObjectOfType<ServerPlayerStatsTracker>();
             }
-            Current = CreateSnapshot();
+            ApplySnapshot(CreateSnapshot());
             if (Time.unscaledTime >= nextSend) Publish();
         }
         catch (Exception ex) { Error("Update", ex); }
@@ -186,16 +188,31 @@ internal static class GameBridge
                 if (p.Spells.Any(s => s.GameDps.HasValue && (!double.IsFinite(s.GameDps.Value) || s.GameDps.Value < 0))) return;
             }
             if (snapshot.Quest != null && !snapshot.Quest.IsValid()) snapshot.Quest = null;
-            snapshot.Quest?.SetLocalDeadline(Time.unscaledTimeAsDouble, Current.Quest);
-            Current = snapshot; Received = true;
+            ApplySnapshot(snapshot);
+            Received = true;
         }
         catch (Exception ex) { Error("Network snapshot", ex); }
+    }
+
+    private static void ApplySnapshot(MeterSnapshot snapshot)
+    {
+        var quest = snapshot.Quest;
+        if (quest is { Completed: true })
+        {
+            quest.SetLocalDeadline(Time.unscaledTimeAsDouble, retainedQuest);
+            retainedQuest = quest;
+        }
+        // A missing quest can mean the host finished sending the result.
+        // Keep the result locally until a viewer's own display time expires.
+        else if (quest != null) retainedQuest = null;
+        Current = snapshot;
     }
 
     private static void NewRun(RunManager instance)
     {
         run = instance; ended = false; lastTime = 0; lastBossDeath = 0;
         QuestBridge.Reset();
+        retainedQuest = null;
         ledger.Clear(); observedBosses.Clear(); livingBosses.Clear();
         gameDamage.Clear(); nativeDamageTracker = null;
         nativePlayerStats = Array.Empty<PlayerStats>();
@@ -222,12 +239,16 @@ internal static class GameBridge
         {
             if (run == null || run.Pointer != __instance.Pointer) return;
             if (ResultsOpen) QuestBridge.FinishActive();
-            else QuestBridge.Reset();
+            else
+            {
+                QuestBridge.Reset();
+                retainedQuest = null;
+            }
             if (IsHost)
             {
                 lastTime = Clock;
                 if (ledger.BossActive) ledger.FinishBoss(livingBosses.Count == 0 ? lastBossDeath : lastTime);
-                Current = CreateSnapshot();
+                ApplySnapshot(CreateSnapshot());
                 Publish();
             }
         }
@@ -246,7 +267,7 @@ internal static class GameBridge
             {
                 lastTime = Clock;
                 if (ledger.BossActive) ledger.FinishBoss(livingBosses.Count == 0 ? lastBossDeath : lastTime);
-                Current = CreateSnapshot();
+                ApplySnapshot(CreateSnapshot());
                 Publish();
             }
         }

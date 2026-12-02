@@ -34,7 +34,7 @@ public sealed class MeterView : MonoBehaviour
     private NativeCardFrame meterCardFrame, settingsCardFrame;
     private NativeCardDivider bossDivider, questDivider;
     private readonly BossDisplayLifetime bossLifetime = new();
-    private TMP_InputField bossRetentionInput;
+    private TMP_InputField resultsHoldInput;
     private readonly List<UnityAction<string>> textActions = new();
     private int bossDividerAfterRow = -1, questDividerAfterRow = -1;
     private float nextCardSearch;
@@ -62,7 +62,7 @@ public sealed class MeterView : MonoBehaviour
         try
         {
             if (capturingKey != null) CaptureKey();
-            else if (bossRetentionInput == null || !bossRetentionInput.isFocused)
+            else if (resultsHoldInput == null || !resultsHoldInput.isFocused)
             {
                 if (KeyPressed(cfg.ToggleKey.Value)) cfg.Visible.Value = !cfg.Visible.Value;
                 if (KeyPressed(cfg.DetailKey.Value)) cfg.Spells.Value = !cfg.Spells.Value;
@@ -225,7 +225,7 @@ public sealed class MeterView : MonoBehaviour
         Toggle("Названия заклинаний", cfg.SpellNames, ref y);
         Toggle("Названия по первым буквам", cfg.AbbreviateSpells, ref y);
         Toggle("Статистика босса", cfg.Boss, ref y);
-        BossRetentionField(ref y);
+        ResultsRetentionField(ref y);
         Toggle("На экране результатов", cfg.Results, ref y);
         Toggle("В одиночной игре", cfg.Solo, ref y);
         Toggle("Закрепить окно", cfg.Locked, ref y);
@@ -261,29 +261,29 @@ public sealed class MeterView : MonoBehaviour
     }
 
     [HideFromIl2Cpp]
-    private void BossRetentionField(ref float y)
+    private void ResultsRetentionField(ref float y)
     {
-        Text(settingsBody, "Итоги босса после смерти (с)", 4, y, 322, 31, 15, Paper);
-        Button(settingsBody, "−", 350, y, 32, 29, () => cfg.BossHoldSeconds.Value = Math.Max(0, cfg.BossHoldSeconds.Value - 1));
-        var rt = Rect("BossHoldSeconds", settingsBody, 387, y, 76, 29);
+        Text(settingsBody, "Время показа итогов (с)", 4, y, 322, 31, 15, Paper);
+        Button(settingsBody, "−", 350, y, 32, 29, () => cfg.ResultsHoldSeconds.Value = Math.Max(0, cfg.ResultsHoldSeconds.Value - 1));
+        var rt = Rect("ResultsHoldSeconds", settingsBody, 387, y, 76, 29);
         var fill = rt.gameObject.AddComponent<Image>(); fill.color = new Color(.16f, .15f, .19f, 1);
         var label = Text(rt, "", 3, 0, 70, 29, 14, Gold);
         label.alignment = TextAlignmentOptions.Center; label.richText = false;
-        bossRetentionInput = rt.gameObject.AddComponent<TMP_InputField>();
-        bossRetentionInput.textViewport = rt;
-        bossRetentionInput.textComponent = label;
-        bossRetentionInput.targetGraphic = fill;
-        bossRetentionInput.contentType = TMP_InputField.ContentType.IntegerNumber;
-        bossRetentionInput.characterLimit = 4;
-        bossRetentionInput.lineType = TMP_InputField.LineType.SingleLine;
+        resultsHoldInput = rt.gameObject.AddComponent<TMP_InputField>();
+        resultsHoldInput.textViewport = rt;
+        resultsHoldInput.textComponent = label;
+        resultsHoldInput.targetGraphic = fill;
+        resultsHoldInput.contentType = TMP_InputField.ContentType.IntegerNumber;
+        resultsHoldInput.characterLimit = 4;
+        resultsHoldInput.lineType = TMP_InputField.LineType.SingleLine;
         var callback = DelegateSupport.ConvertDelegate<UnityAction<string>>(new Action<string>(value => {
-            if (int.TryParse(value, out int seconds)) cfg.BossHoldSeconds.Value = Math.Clamp(seconds, 0, 3600);
-            bossRetentionInput.SetTextWithoutNotify(cfg.BossHoldSeconds.Value.ToString(CultureInfo.InvariantCulture));
+            if (int.TryParse(value, out int seconds)) cfg.ResultsHoldSeconds.Value = Math.Clamp(seconds, 0, 3600);
+            resultsHoldInput.SetTextWithoutNotify(cfg.ResultsHoldSeconds.Value.ToString(CultureInfo.InvariantCulture));
         }));
-        textActions.Add(callback); bossRetentionInput.onEndEdit.AddListener(callback);
-        Button(settingsBody, "+", 468, y, 32, 29, () => cfg.BossHoldSeconds.Value = Math.Min(3600, cfg.BossHoldSeconds.Value + 1));
+        textActions.Add(callback); resultsHoldInput.onEndEdit.AddListener(callback);
+        Button(settingsBody, "+", 468, y, 32, 29, () => cfg.ResultsHoldSeconds.Value = Math.Min(3600, cfg.ResultsHoldSeconds.Value + 1));
         settingsRefresh.Add(() => {
-            if (!bossRetentionInput.isFocused) bossRetentionInput.SetTextWithoutNotify(cfg.BossHoldSeconds.Value.ToString(CultureInfo.InvariantCulture));
+            if (!resultsHoldInput.isFocused) resultsHoldInput.SetTextWithoutNotify(cfg.ResultsHoldSeconds.Value.ToString(CultureInfo.InvariantCulture));
         });
         y += 37;
     }
@@ -343,13 +343,14 @@ public sealed class MeterView : MonoBehaviour
         var state = GameBridge.Current;
         used = 0;
         bossDividerAfterRow = questDividerAfterRow = -1;
-        if (state.Quest is { } quest && quest.IsVisible(Time.unscaledTimeAsDouble) &&
+        var quest = GameBridge.DisplayQuest;
+        if (quest != null && quest.IsVisible(Time.unscaledTimeAsDouble, cfg.ResultsHoldSeconds.Value) &&
             (GameBridge.ResultsOpen ? quest.Completed : GameBridge.Running))
         {
             DrawQuest(quest, state.Players);
             questDividerAfterRow = used;
         }
-        if (cfg.Boss.Value && bossLifetime.Show(Time.unscaledTimeAsDouble, cfg.BossHoldSeconds.Value))
+        if (cfg.Boss.Value && bossLifetime.Show(Time.unscaledTimeAsDouble, cfg.ResultsHoldSeconds.Value))
         {
             Section(state.BossActive ? "БОСС · БОЙ" : "БОСС · ИТОГ", Gold);
             double total = state.Players.Sum(p => p.BossDamage);
@@ -391,7 +392,7 @@ public sealed class MeterView : MonoBehaviour
             QuestKind.Herding => ("ЗВЕРИ МАНЫ", "ЗАГНАНО"),
             QuestKind.Capture => ("РАЗЛОМ", "СЕКУНДЫ"),
             QuestKind.Sacrifice => ("ЖЕРТВОПРИНОШЕНИЕ", "УРОН"),
-            QuestKind.Hunt => ("ЗОЛОТОЙ КРАБ", "УРОН"),
+            QuestKind.Hunt => ("ЗОЛОТОЙ КРАБ", ""),
             QuestKind.Clean => ("ДУШЕВНАЯ СЛИЗЬ", "%"),
             QuestKind.Order => ("ЖАРОВНИ", "ВЕРНО"),
             _ => throw new ArgumentOutOfRangeException(nameof(quest.Kind))
@@ -408,7 +409,8 @@ public sealed class MeterView : MonoBehaviour
             string value = quest.Kind switch
             {
                 QuestKind.Clean => Number(score.Value) + "%",
-                QuestKind.Capture or QuestKind.Hunt or QuestKind.Sacrifice => Number(score.Value),
+                QuestKind.Hunt => "",
+                QuestKind.Capture or QuestKind.Sacrifice => Number(score.Value),
                 _ => score.Value.ToString("0", CultureInfo.InvariantCulture)
             };
             string extra = errors ? score.Errors.ToString(CultureInfo.InvariantCulture) :

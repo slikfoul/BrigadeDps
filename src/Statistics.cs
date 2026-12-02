@@ -116,7 +116,7 @@ public sealed class QuestProgress
     public double RemainingSeconds { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public double EndedAt { get; set; }
-    private double localDeadline;
+    private double localDeadline = double.NegativeInfinity;
 
     internal void SetLocalDeadline(double now, QuestProgress previous = null)
     {
@@ -125,7 +125,8 @@ public sealed class QuestProgress
             localDeadline = Math.Min(localDeadline, previous.localDeadline);
     }
 
-    internal bool IsVisible(double now) => !Completed || now < localDeadline;
+    internal bool IsVisible(double now, int holdSeconds = (int)HoldSeconds) =>
+        !Completed || (holdSeconds > 0 && now < localDeadline - HoldSeconds + holdSeconds);
 
     internal static bool Supports(QuestKind kind) => Enum.IsDefined(typeof(QuestKind), kind);
 

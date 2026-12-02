@@ -13,8 +13,8 @@ A party damage meter for The Spell Brigade (Unity IL2CPP, BepInEx 6).
 - Russian or English UI based on the game language, using game fonts. Other languages use English UI text.
 - Full spell names, word initials or icons only, configurable in F5 settings.
 - A separate boss section showing damage, DPS and each player's share of party damage to the boss. Damage to other enemies is excluded from this section.
-- A live objective section above the damage meter during side objectives. Shows mushrooms picked up, statues broken, spell cores delivered, Mana Beasts herded, seconds closing rifts, damage to enemies inside the sacrifice circle, damage and share against the Golden Crab, each player's contribution to the Soul Sludge objective bar, and correct and incorrect brazier activations. Live objective data requires version 1.1.0 on the host. Soul Sludge contributions follow the completion bar starting with host version 1.1.1.
-- With host version 1.1.2, each objective's final contribution stays visible for 10 seconds after it ends. An active side objective takes precedence over an earlier result.
+- A live objective section above the damage meter during side objectives. Shows mushrooms picked up, statues broken, spell cores delivered, Mana Beasts herded, seconds closing rifts, damage to enemies inside the sacrifice circle, each player's share of damage against the Golden Crab, each player's contribution to the Soul Sludge objective bar, and correct and incorrect brazier activations. Live objective data requires version 1.1.0 on the host. Soul Sludge contributions follow the completion bar starting with host version 1.1.1.
+- With host version 1.1.2 or newer, objective results stay visible after completion. An active side objective takes precedence over an earlier result.
 - Native dark card artwork with subdued ornamental lines and curls. A continuous outer frame and ornamental dividers surround the visible sections.
 - A compact table that automatically fits the visible text and rows, with small column gaps and centered headings.
 - Move the meter by dragging its top row. Choose horizontal growth (right/left) and vertical growth (down/up) in settings. Moving the meter preserves these directions, and the frame stays within screen bounds.
@@ -52,7 +52,7 @@ Game values require a host running version 0.1.10 or newer. Unavailable values a
 
 Boss DPS is total damage dealt to the boss divided by elapsed time since the encounter started, in both display modes. It includes the entire fight, keeps earlier damage through pauses between attacks, and freezes when the encounter ends. This requires a host running version 1.0.2 or newer. Boss percentages show each player's share of the party's damage to the boss.
 
-After a boss dies, its statistics and the divider remain visible for **10 seconds** by default. In F5, **Boss results after defeat (s)** accepts 0–3600 seconds: enter a number and press Enter, or use the +/- buttons. Set it to 0 to hide defeated boss statistics immediately.
+In F5, **Keep results visible (s)** sets one duration for boss and objective results. The default is **30 seconds**. Enter a value from 0 to 3600 and press Enter, or use the +/− buttons. Set it to 0 to hide results immediately.
 
 This setting is individual for each viewer. The countdown uses real time, including pauses and the results screen; hiding the meter does not restart it.
 

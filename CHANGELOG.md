@@ -1,3 +1,7 @@
+# 1.1.3
+- Set one display duration for boss and objective results in F5. The default is 30 seconds.
+- Display each player's percentage of damage to the Golden Crab.
+
 # 1.1.2
 - Keep the final per-player objective contributions visible for 10 seconds after the objective ends.
 
