@@ -1,3 +1,6 @@
+# 1.1.4
+- Credit Soul Sludge cleaned by a spell explosion to the player who caused it.
+
 # 1.1.3
 - Set one display duration for boss and objective results in F5. The default is 30 seconds.
 - Display each player's percentage of damage to the Golden Crab.

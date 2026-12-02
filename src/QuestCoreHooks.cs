@@ -16,6 +16,7 @@ internal static partial class QuestBridge
         pushEnding = false;
         cleanSample.Clear();
         nextCleanSample = 0;
+        RestoreSludgeExplosionColors();
     }
 
     // The native callback increments the quest counter inline, which can close the quest synchronously.
