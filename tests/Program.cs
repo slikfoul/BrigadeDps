@@ -248,4 +248,21 @@ Assert(!new QuestProgress { Kind = QuestKind.Clean, Players = new() { [3] = new 
 Assert(!new QuestProgress { Kind = QuestKind.Collect, Players = new() { [1] = new QuestPlayerScore { Value = -1 } } }.IsValid(),
     "Malformed quest counts are rejected");
 
+var finishedQuest = new QuestProgress { Kind = QuestKind.Clean, Completed = true, RemainingSeconds = 10, EndedAt = 75 };
+finishedQuest.Players[3] = new QuestPlayerScore { Value = 80 };
+var finishedCopy = System.Text.Json.JsonSerializer.Deserialize<QuestProgress>(
+    System.Text.Json.JsonSerializer.Serialize(finishedQuest));
+Assert(finishedCopy.IsValid() && finishedCopy.Completed && finishedCopy.Players[3].Value == 80,
+    "Final quest scores and lifetime survive transport");
+finishedCopy.SetLocalDeadline(100);
+Assert(finishedCopy.IsVisible(109.99) && !finishedCopy.IsVisible(110),
+    "Final quest expires at ten real seconds");
+var lateQuest = new QuestProgress { Kind = QuestKind.Clean, Completed = true, RemainingSeconds = 2.5, EndedAt = 75 };
+lateQuest.SetLocalDeadline(110.1, finishedCopy);
+Assert(lateQuest.IsVisible(109.99) && !lateQuest.IsVisible(110.1),
+    "A delayed packet cannot show an expired result again");
+Assert(questCopy.Quest.IsVisible(1000), "Active quests from older hosts need no retention data");
+Assert(!new QuestProgress { Kind = QuestKind.Hunt, Completed = true, RemainingSeconds = 10.1 }.IsValid(),
+    "Invalid quest retention is rejected");
+
 Console.WriteLine($"PASS: {checks} checks (DPS, transport, quests, RU/EN, initials, edge growth, resizing bounds)");

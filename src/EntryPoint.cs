@@ -5,7 +5,7 @@ using HarmonyLib;
 
 namespace BrigadeDps;
 
-[BepInPlugin(Id, "Brigade DPS", "1.1.1")]
+[BepInPlugin(Id, "Brigade DPS", "1.1.2")]
 [BepInIncompatibility("girthy_mods.DamageMeter")]
 public sealed class EntryPoint : BasePlugin
 {
@@ -20,7 +20,7 @@ public sealed class EntryPoint : BasePlugin
         new Harmony(Id).PatchAll(typeof(GameBridge));
         new Harmony(Id + ".Quests").PatchAll(typeof(QuestBridge));
         view = AddComponent<MeterView>();
-        Log.LogInfo("Brigade DPS 1.1.1 loaded: F3 meter, F4 spells, F5 settings; live objective contributions and boss statistics, RU/EN.");
+        Log.LogInfo("Brigade DPS 1.1.2 loaded: F3 meter, F4 spells, F5 settings; live objective contributions and boss statistics, RU/EN.");
     }
 }
 

@@ -94,7 +94,7 @@ internal static class GameBridge
     {
         CaptureGameDamage();
         var result = ledger.Snapshot(lastTime, EntryPoint.Settings.Window.Value);
-        if (Running && !ResultsOpen) result.Quest = QuestBridge.Snapshot();
+        result.Quest = QuestBridge.Snapshot();
         gameDamage.Apply(result);
         foreach (var player in result.Players)
         {
@@ -186,6 +186,7 @@ internal static class GameBridge
                 if (p.Spells.Any(s => s.GameDps.HasValue && (!double.IsFinite(s.GameDps.Value) || s.GameDps.Value < 0))) return;
             }
             if (snapshot.Quest != null && !snapshot.Quest.IsValid()) snapshot.Quest = null;
+            snapshot.Quest?.SetLocalDeadline(Time.unscaledTimeAsDouble, Current.Quest);
             Current = snapshot; Received = true;
         }
         catch (Exception ex) { Error("Network snapshot", ex); }
@@ -220,7 +221,8 @@ internal static class GameBridge
         try
         {
             if (run == null || run.Pointer != __instance.Pointer) return;
-            QuestBridge.Reset();
+            if (ResultsOpen) QuestBridge.FinishActive();
+            else QuestBridge.Reset();
             if (IsHost)
             {
                 lastTime = Clock;
@@ -237,7 +239,7 @@ internal static class GameBridge
     private static void ResultsShown(RunOverviewPanel __instance)
     {
         results = __instance;
-        QuestBridge.Reset();
+        QuestBridge.FinishActive();
         try
         {
             if (IsHost && !ended)

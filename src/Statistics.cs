@@ -106,12 +106,33 @@ public struct QuestPlayerScore
 
 public sealed class QuestProgress
 {
+    internal const double HoldSeconds = 10;
+
     public QuestKind Kind { get; set; }
     public Dictionary<ulong, QuestPlayerScore> Players { get; set; } = new();
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Completed { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public double RemainingSeconds { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public double EndedAt { get; set; }
+    private double localDeadline;
+
+    internal void SetLocalDeadline(double now, QuestProgress previous = null)
+    {
+        localDeadline = now + RemainingSeconds;
+        if (Completed && previous is { Completed: true } && previous.EndedAt == EndedAt && previous.Kind == Kind)
+            localDeadline = Math.Min(localDeadline, previous.localDeadline);
+    }
+
+    internal bool IsVisible(double now) => !Completed || now < localDeadline;
 
     internal static bool Supports(QuestKind kind) => Enum.IsDefined(typeof(QuestKind), kind);
 
     internal bool IsValid() => Supports(Kind) && Players != null && Players.Count <= 16 &&
+        double.IsFinite(EndedAt) && EndedAt >= 0 && (Completed || EndedAt == 0) &&
+        double.IsFinite(RemainingSeconds) && RemainingSeconds >= 0 &&
+        RemainingSeconds <= (Completed ? HoldSeconds : 0) &&
         Players.Values.All(value => double.IsFinite(value.Value) && value.Value >= 0 &&
             (Kind != QuestKind.Clean || value.Value <= 100) &&
             value.Errors >= 0 && (Kind == QuestKind.Order || value.Errors == 0));

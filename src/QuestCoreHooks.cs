@@ -6,12 +6,14 @@ namespace BrigadeDps;
 internal static partial class QuestBridge
 {
     private static readonly Dictionary<ulong, int> pushSample = new();
+    private static bool pushEnding;
     private static readonly Dictionary<ulong, double> cleanSample = new();
     private static float nextCleanSample;
 
     static partial void ResetCore()
     {
         pushSample.Clear();
+        pushEnding = false;
         cleanSample.Clear();
         nextCleanSample = 0;
     }
@@ -77,7 +79,7 @@ internal static partial class QuestBridge
     private static bool IsCurrentCoreManager(ObjectiveManagerBase manager) =>
         manager != null && manager.IsServer && active.Pointer == manager.Pointer;
 
-    private static void SampleCore(IAmObjective objective, QuestProgress state)
+    private static void SampleCore(IAmObjective objective, QuestProgress state, bool finalSample)
     {
         switch (state.Kind)
         {
@@ -85,16 +87,37 @@ internal static partial class QuestBridge
                 SamplePush(objective.TryCast<PushObjectiveManager>(), state);
                 break;
             case QuestKind.Clean:
-                SampleClean(objective.TryCast<CleanObjectiveManager>(), state);
+                SampleClean(objective.TryCast<CleanObjectiveManager>(), state, finalSample);
                 break;
         }
     }
 
     private static void SamplePush(PushObjectiveManager manager, QuestProgress state)
     {
-        if (manager == null || manager.pushablesInZone == null) return;
+        if (!pushEnding && manager != null) ReadSpheresInZone(manager);
+        foreach (var (player, count) in pushSample)
+            SetSample(state, player, count);
+    }
+
+    [HarmonyPatch(typeof(PushObjectiveManager), nameof(PushObjectiveManager.EndObjective)), HarmonyPrefix]
+    private static void BeforePushTeardown(PushObjectiveManager __instance)
+    {
+        if (!IsActive(Objective.Push) || pushEnding) return;
+        try
+        {
+            if (!IsCurrentCoreManager(__instance)) return;
+            // The teardown can remove the spheres before the director announces completion.
+            ReadSpheresInZone(__instance);
+            pushEnding = true;
+        }
+        catch (Exception ex) { GameBridge.Error("Final spell core tally", ex); }
+    }
+
+    private static void ReadSpheresInZone(PushObjectiveManager manager)
+    {
         // The current zone list can shrink if a sphere rolls out. Each sphere credits the game's LastPusherId.
         pushSample.Clear();
+        if (manager.pushablesInZone == null) return;
         foreach (var sphere in manager.pushablesInZone)
         {
             if (sphere == null || sphere.lastPusherId == null) continue;
@@ -102,15 +125,13 @@ internal static partial class QuestBridge
             pushSample.TryGetValue(player, out int count);
             pushSample[player] = count + 1;
         }
-        foreach (var (player, count) in pushSample)
-            SetSample(state, player, count);
     }
 
-    private static void SampleClean(CleanObjectiveManager manager, QuestProgress state)
+    private static void SampleClean(CleanObjectiveManager manager, QuestProgress state, bool finalSample)
     {
         if (manager == null || manager.cleanZone == null) return;
         float now = Time.unscaledTime;
-        if (now >= nextCleanSample)
+        if (finalSample || now >= nextCleanSample)
         {
             nextCleanSample = now + 1f;
             cleanSample.Clear();

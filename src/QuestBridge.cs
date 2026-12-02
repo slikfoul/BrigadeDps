@@ -1,4 +1,5 @@
 using HarmonyLib;
+using UnityEngine;
 
 namespace BrigadeDps;
 
@@ -8,8 +9,19 @@ internal static partial class QuestBridge
     private static IAmObjective active;
     private static Objective? activeKind;
     private static readonly Dictionary<ulong, QuestPlayerScore> scores = new();
+    private static QuestProgress finished;
+    private static double finishedUntil;
+    private static nint finishedObjective;
 
     internal static void Reset()
+    {
+        finished = null;
+        finishedObjective = 0;
+        finishedUntil = 0;
+        ClearActive();
+    }
+
+    private static void ClearActive()
     {
         active = null;
         activeKind = null;
@@ -29,9 +41,9 @@ internal static partial class QuestBridge
         {
             if (objective == null || objective.WasCollected) return;
             if (active != null && !active.WasCollected && active.Pointer == objective.Pointer) return;
-            Reset();
             var configuration = objective.GetConfiguration();
             if (configuration == null || !QuestProgress.Supports((QuestKind)configuration.Objective)) return;
+            Reset();
             active = objective;
             activeKind = configuration.Objective;
         }
@@ -43,7 +55,19 @@ internal static partial class QuestBridge
     {
         if (active != null && !active.WasCollected && objective != null &&
             !objective.WasCollected && active.Pointer == objective.Pointer)
-            Reset();
+            FinishActive();
+    }
+
+    internal static void FinishActive()
+    {
+        if (activeKind is not Objective kind || !IsActive(kind)) return;
+        double now = Time.unscaledTimeAsDouble;
+        finishedUntil = now + QuestProgress.HoldSeconds;
+        finishedObjective = active.Pointer;
+        finished = Capture(kind, finalSample: true);
+        finished.Completed = true;
+        finished.EndedAt = now;
+        ClearActive();
     }
 
     private static bool IsActive(Objective kind) =>
@@ -51,11 +75,16 @@ internal static partial class QuestBridge
 
     private static void Add(Objective kind, ulong player, double amount, bool error = false)
     {
-        if (!IsActive(kind) || (!error && (!double.IsFinite(amount) || amount <= 0))) return;
-        scores.TryGetValue(player, out var score);
+        if (IsActive(kind)) RecordScore(scores, player, amount, error);
+    }
+
+    private static void RecordScore(Dictionary<ulong, QuestPlayerScore> target, ulong player, double amount, bool error = false)
+    {
+        if (!error && (!double.IsFinite(amount) || amount <= 0)) return;
+        target.TryGetValue(player, out var score);
         if (error) score.Errors++;
         else score.Value += amount;
-        scores[player] = score;
+        target[player] = score;
     }
 
     private static void SetSample(QuestProgress state, ulong clientId, double amount)
@@ -68,13 +97,28 @@ internal static partial class QuestBridge
 
     internal static QuestProgress Snapshot()
     {
-        if (activeKind is not Objective kind || !IsActive(kind)) return null;
+        if (activeKind is Objective kind && IsActive(kind)) return Capture(kind, finalSample: false);
+        if (finished == null) return null;
+        double now = Time.unscaledTimeAsDouble;
+        if (now >= finishedUntil)
+        {
+            finished = null;
+            finishedObjective = 0;
+            return null;
+        }
+        finished.RemainingSeconds = Math.Min(QuestProgress.HoldSeconds, finishedUntil - now);
+        finished.SetLocalDeadline(now);
+        return finished;
+    }
+
+    private static QuestProgress Capture(Objective kind, bool finalSample)
+    {
         var state = new QuestProgress
         {
             Kind = (QuestKind)kind,
             Players = new Dictionary<ulong, QuestPlayerScore>(scores)
         };
-        try { SampleCore(active, state); }
+        try { SampleCore(active, state, finalSample); }
         catch (Exception ex) { GameBridge.Error("Live quest sample", ex); }
         return state;
     }

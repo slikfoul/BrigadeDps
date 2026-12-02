@@ -31,10 +31,14 @@ internal static partial class QuestBridge
     internal static void RecordSacrificeDamage(EnemyHealthContainer enemy, ulong attacker, float effective)
     {
         var hit = sacrificeHit;
-        if (hit.Enemy == 0 || !IsActive(Objective.Sacrifice) || hit.ObjectiveInstance != active.Pointer ||
-            hit.Enemy != enemy.Pointer) return;
+        if (hit.Enemy == 0 || hit.Enemy != enemy.Pointer) return;
         // The native damage event still carries the full attack amount on an overkill.
-        Add(Objective.Sacrifice, attacker, Math.Min(effective, hit.HealthBeforeHit));
+        float amount = Math.Min(effective, hit.HealthBeforeHit);
+        if (IsActive(Objective.Sacrifice) && hit.ObjectiveInstance == active.Pointer)
+            Add(Objective.Sacrifice, attacker, amount);
+        // The last kill can close the objective before the damage event returns.
+        else if (finished?.Kind == QuestKind.Sacrifice && hit.ObjectiveInstance == finishedObjective)
+            RecordScore(finished.Players, attacker, amount);
     }
 
     [HarmonyPatch(typeof(EnemyHealthContainer), nameof(EnemyHealthContainer.RemoveHealthOnOwner)), HarmonyFinalizer]

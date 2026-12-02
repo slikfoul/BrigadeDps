@@ -1,3 +1,6 @@
+# 1.1.2
+- Keep the final per-player objective contributions visible for 10 seconds after the objective ends.
+
 # 1.1.1
 - Soul Sludge contributions use the objective bar's completion target.
 

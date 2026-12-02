@@ -14,6 +14,7 @@ A party damage meter for The Spell Brigade (Unity IL2CPP, BepInEx 6).
 - Full spell names, word initials or icons only, configurable in F5 settings.
 - A separate boss section showing damage, DPS and each player's share of party damage to the boss. Damage to other enemies is excluded from this section.
 - A live objective section above the damage meter during side objectives. Shows mushrooms picked up, statues broken, spell cores delivered, Mana Beasts herded, seconds closing rifts, damage to enemies inside the sacrifice circle, damage and share against the Golden Crab, each player's contribution to the Soul Sludge objective bar, and correct and incorrect brazier activations. Live objective data requires version 1.1.0 on the host. Soul Sludge contributions follow the completion bar starting with host version 1.1.1.
+- With host version 1.1.2, each objective's final contribution stays visible for 10 seconds after it ends. An active side objective takes precedence over an earlier result.
 - Native dark card artwork with subdued ornamental lines and curls. A continuous outer frame and ornamental dividers surround the visible sections.
 - A compact table that automatically fits the visible text and rows, with small column gaps and centered headings.
 - Move the meter by dragging its top row. Choose horizontal growth (right/left) and vertical growth (down/up) in settings. Moving the meter preserves these directions, and the frame stays within screen bounds.

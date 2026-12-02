@@ -38,6 +38,7 @@ public static class UiText
         ["ВКЛ"] = "ON", ["ВЫКЛ"] = "OFF",
         ["Нажми клавишу…"] = "Press a key…",
         ["БОСС · БОЙ"] = "BOSS · FIGHT", ["БОСС · ИТОГ"] = "BOSS · RESULT",
+        ["ИТОГ"] = "RESULT",
         ["ГРИБЫ"] = "FUNGI", ["СОБРАНО"] = "PICKED UP",
         ["СТАТУИ"] = "STATUES", ["РАЗБИТО"] = "BROKEN",
         ["ЯДРА"] = "SPELL CORES", ["ДОСТАВЛЕНО"] = "DELIVERED",

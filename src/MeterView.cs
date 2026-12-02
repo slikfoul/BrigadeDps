@@ -343,9 +343,10 @@ public sealed class MeterView : MonoBehaviour
         var state = GameBridge.Current;
         used = 0;
         bossDividerAfterRow = questDividerAfterRow = -1;
-        if (state.Quest != null && GameBridge.Running && !GameBridge.ResultsOpen)
+        if (state.Quest is { } quest && quest.IsVisible(Time.unscaledTimeAsDouble) &&
+            (GameBridge.ResultsOpen ? quest.Completed : GameBridge.Running))
         {
-            DrawQuest(state.Quest, state.Players);
+            DrawQuest(quest, state.Players);
             questDividerAfterRow = used;
         }
         if (cfg.Boss.Value && bossLifetime.Show(Time.unscaledTimeAsDouble, cfg.BossHoldSeconds.Value))
@@ -379,6 +380,7 @@ public sealed class MeterView : MonoBehaviour
         background.color = meterCardFrame != null ? Color.clear : new Color(Ink.r, Ink.g, Ink.b, cfg.Opacity.Value);
     }
 
+    [HideFromIl2Cpp]
     private void DrawQuest(QuestProgress quest, List<PlayerScore> players)
     {
         var (title, units) = quest.Kind switch
@@ -396,7 +398,8 @@ public sealed class MeterView : MonoBehaviour
         };
         bool share = quest.Kind == QuestKind.Hunt;
         bool errors = quest.Kind == QuestKind.Order;
-        Section(title, Gold, "", units, errors ? "ОШИБКИ" : share ? "%" : "");
+        string heading = quest.Completed ? Tr(title) + " · " + Tr("ИТОГ") : title;
+        Section(heading, Gold, "", units, errors ? "ОШИБКИ" : share ? "%" : "");
         double total = share ? quest.Players.Values.Sum(score => score.Value) : 0;
 
         foreach (var player in players.OrderByDescending(p => quest.Players.GetValueOrDefault(p.Id).Value))
